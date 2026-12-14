@@ -16,7 +16,14 @@ Clips go to `Videos\Replays\<Game name>\<Game name> 2026-12-14 12-30-00.mp4`.
 
 ### On-screen messages
 
-Every action shows a short popup in the corner of the screen you're playing on. That covers replay saved, recording started and saved, instant replay on/off/paused, game detected, replay length and other setting changes, and errors. Saving is silent and shows one "Replay saved" popup. A second message appears only if saving fails.
+ReplayBuffer stays quiet and assumes everything is working. A short popup appears in the corner of the screen you're playing on only when:
+
+* a clip is saved ("Replay saved" / "Recording saved"),
+* a clip couldn't be saved, or
+* something is broken: capture failed and couldn't restart, a hotkey couldn't be registered, or FFmpeg is missing.
+
+If the app itself crashes, a Windows error box says it has stopped.
+Starting and stopping, game detection and setting changes show nothing on screen. They're still written to the log, and the tray icon and the top of the Settings window always show the current status.
 The popup never takes focus or blocks clicks, and it's kept out of your recordings.
 Windows notifications are hidden during fullscreen games, which is why it draws its own.
 Change the corner or turn the popups off in **Settings → Storage & games**, or with **On-screen messages** in the tray menu.

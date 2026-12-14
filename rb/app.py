@@ -53,7 +53,8 @@ class App:
         self.cfg = config.load()
         self.ffmpeg = find_ffmpeg()
         self.recorder = Recorder(self.ffmpeg, self._on_recorder_event) if self.ffmpeg else None
-        self.hotkeys = HotkeyManager(on_error=lambda m: self.show("warn", "Hotkey problem", m))
+        # a hotkey that can't be registered means Alt+F10 won't save, so it counts as an error
+        self.hotkeys = HotkeyManager(on_error=lambda m: self.show("error", "Hotkey problem", m))
         self.overlay = Overlay(lambda: self.cfg)
         self.game = None
         self.enabled = True            # the user's on/off switch for instant replay
@@ -174,8 +175,15 @@ class App:
             log.debug("couldn't write status", exc_info=True)
 
     # ------------------------------------------------------------ actions
+    # Only these reach the screen: a clip was saved, or something went wrong. Everything
+    # else (on/off, game detected, setting changes...) is assumed to work and only logged.
+    SHOWN_KINDS = {"saved", "error"}
+
     def show(self, kind, title, subtitle=""):
         """On-screen message over the game (falls back to a Windows notification)."""
+        if kind not in self.SHOWN_KINDS:
+            log.info("event: %s | %s", title, subtitle)
+            return
         log.info("message: %s | %s", title, subtitle)
         if self.cfg.get("osd_enabled", True):
             self.overlay.show(kind, title, subtitle, monitor=self._osd_monitor(),
@@ -322,8 +330,7 @@ class App:
             self.desktop_override = False
         if key in SETTING_MESSAGES:
             on, off = SETTING_MESSAGES[key]
-            self.overlay.show("info", on if value else off, "", self._osd_monitor()) \
-                if key == "osd_enabled" else self.show("info", on if value else off)
+            self.show("info", on if value else off)
         elif key == "capture_mode":
             self.show("info", CAPTURE_MESSAGES.get(value, "Capture changed"))
         self._apply_config(changed={key})
@@ -440,15 +447,19 @@ class App:
 
         elif kind == "crashed":
             self._refresh_icon()
+            if getattr(self, "_quitting", False):
+                return  # FFmpeg ending because we're quitting isn't an error
             self._restart_attempts += 1
-            if self._restart_attempts <= 3 and not getattr(self, "_quitting", False):
+            if self._restart_attempts <= 3:
                 self.show("warn", "Capture stopped", "Restarting…")
                 threading.Timer(3 * self._restart_attempts, lambda: self._ensure_running(force=True)).start()
             else:
-                self.show("error", "Capture keeps stopping",
-                          "Open Settings to change the encoder, or check the log")
+                self.show("error", "Capture stopped and couldn't restart",
+                          "Nothing is being recorded. Open Settings to change the encoder, or check the log")
         elif kind == "error":
             self.show("error", "Couldn't save the clip", msg)
+        elif kind == "fatal":
+            self.show("error", "Couldn't start recording", msg)
         else:
             self.show("warn", msg)
 

@@ -314,14 +314,14 @@ class Recorder:
         If instant replay was switched off, the chunks from before it stopped
         are still on disk (until it's turned back on), so those get saved."""
         if not self.running and not self.has_footage():
-            self.on_event("warn", "Instant replay is off, nothing to save")
+            self.on_event("error", "Instant replay is off, so there's nothing to save")
             return False
         seconds = int(seconds or self.cfg["buffer_seconds"])
         segs = self._segments()
         need = math.ceil(seconds / SEG) + 1
         chosen = segs[-need:]
         if not chosen:
-            self.on_event("warn", "Buffer still empty, try again in a few seconds")
+            self.on_event("error", "Nothing captured yet, try again in a few seconds")
             return False
         token = object()
         self._pins[token] = self._seg_index(chosen[0])
@@ -330,7 +330,7 @@ class Recorder:
 
     def start_manual_recording(self):
         if not self.running:
-            self.on_event("warn", "Instant replay is off, so recording can't start.")
+            self.on_event("fatal", "Capture isn't running, so the recording can't start.")
             return False
         segs = self._segments()
         self.manual_start_idx = self._seg_index(segs[-1]) if segs else 0

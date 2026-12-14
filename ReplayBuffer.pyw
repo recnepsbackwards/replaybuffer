@@ -37,8 +37,14 @@ def main():
     logging.getLogger("main").info("starting (args=%s)", sys.argv[1:])
     try:
         App().run()
-    except Exception:
+    except Exception as e:
         logging.getLogger("main").exception("crashed")
+        # The tray icon and on-screen messages die with the app, so use a plain Windows box.
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            None, f"ReplayBuffer hit an error and is shutting down, so nothing is being recorded.\n\n"
+                  f"{type(e).__name__}: {e}\n\nDetails are in {logging.getLogger().handlers[0].baseFilename}",
+            "ReplayBuffer stopped", 0x10 | 0x40000)  # MB_ICONERROR | MB_TOPMOST
         raise
 
 
