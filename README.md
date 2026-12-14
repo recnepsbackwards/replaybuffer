@@ -82,6 +82,7 @@ Every 2 seconds it looks at the focused window. A program counts as a game if:
 * you added it to **Always a game** in Settings.
 
 The game counts as running until its process exits, even if you alt-tab out.
+While it runs, other things that briefly cover the screen don't take over or pause the capture. That covers the Snipping Tool, PowerToys and other screenshot overlays, and full-screen videos. Only another real game (in a game library or on your list) does.
 Clips are filed under the game's name.
 
 ## How it works
