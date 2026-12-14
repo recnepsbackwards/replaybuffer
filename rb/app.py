@@ -60,7 +60,7 @@ class App:
         # Game-only mode: the user asked to capture the desktop anyway (cleared when a game starts)
         self.desktop_override = False
         self._override_for_recording = False  # override was switched on just for Alt+F9
-        self._game_gone_at = None
+        self._session_label = "Desktop"  # what the current/last buffer session captured
         self._outputs = None
         self._cfg_mtime = config.config_mtime()
         self._lock = threading.RLock()
@@ -115,17 +115,13 @@ class App:
     def _game_only(self):
         return bool(self.cfg["only_when_game_running"])
 
-    def _in_grace(self):
-        """The 60 seconds after a game closes, when the buffer keeps going."""
-        return self._game_gone_at is not None and time.time() - self._game_gone_at < 60
-
     def _waiting_for_game(self):
         """Game-only mode with no game: nothing is being captured unless overridden."""
         return (self.enabled and self._game_only() and not self.game
-                and not self.desktop_override and not self._in_grace())
+                and not self.desktop_override)
 
     def _toggle_label(self):
-        if self.enabled and self._game_only() and not self.game and not self._in_grace():
+        if self.enabled and self._game_only() and not self.game:
             return "Stop desktop capture" if self.desktop_override else "Capture desktop now"
         return "Turn instant replay off" if self.enabled else "Turn instant replay on"
 
@@ -160,10 +156,22 @@ class App:
             state = "off"
         self.icon.icon = make_icon(state)
         self.icon.title = "ReplayBuffer: " + self._status_text()
+        self._write_status(state)
         try:
             self.icon.update_menu()
         except Exception:
             pass
+
+    def _write_status(self, state):
+        """Share the tray status with the Settings window (a separate process)."""
+        status = {"pid": os.getpid(), "state": state, "text": self._status_text()}
+        if status == getattr(self, "_last_status", None):
+            return
+        self._last_status = status
+        try:
+            config.write_status(status)
+        except OSError:
+            log.debug("couldn't write status", exc_info=True)
 
     # ------------------------------------------------------------ actions
     def show(self, kind, title, subtitle=""):
@@ -199,31 +207,30 @@ class App:
         if not r:
             return
         was_running = r.running
+        # A stopped buffer still holds what it captured (e.g. the game that just closed)
+        label = self._label() if was_running else self._session_label
         # Say it's saved right away; a message only follows if saving fails.
-        if r.save_replay(self._label()) and self.cfg.get("notify_on_save", True):
-            self.show("saved", "Replay saved",
-                      f"Last {self._dur()} · {self._label()}" if was_running
-                      else "From before instant replay was turned off")
+        if r.save_replay(label) and self.cfg.get("notify_on_save", True):
+            self.show("saved", "Replay saved", f"Last {self._dur()} · {label}")
 
     def toggle_record(self):
         r = self.recorder
         if not r:
             return
         if r.manual_recording:
-            label = self._label()
-            if self._override_for_recording:
-                # Desktop capture was only switched on for this recording: save it, then go
-                # back to waiting for a game (after the export, so its chunks aren't cleared).
-                self._override_for_recording = False
+            label = getattr(self, "_rec_label", None) or self._label()
+            just_for_recording = self._override_for_recording
+            self._override_for_recording = False
 
-                def finish():
-                    r.stop_manual_recording(label, wait=True)
-                    if not self.game:
-                        self.desktop_override = False
-                        self._ensure_running(announce=False)
-                threading.Thread(target=finish, daemon=True).start()
-            else:
-                r.stop_manual_recording(label)
+            def finish():
+                # Save first, then let the buffer stop if nothing needs it any more (e.g. the
+                # game closed mid-recording, or desktop capture was only on for this
+                # recording). Waiting for the export keeps its chunks from being cleared.
+                r.stop_manual_recording(label, wait=True)
+                if just_for_recording and not self.game:
+                    self.desktop_override = False
+                self._ensure_running(announce=False)
+            threading.Thread(target=finish, daemon=True).start()
             if self.cfg.get("notify_on_save", True):
                 self.show("saved", "Recording saved", label)
         else:
@@ -235,6 +242,7 @@ class App:
                 self.desktop_override = True
                 self._override_for_recording = True
                 self._ensure_running(force=True)
+            self._rec_label = self._label()
             if r.start_manual_recording():
                 self.show("recording", "Recording started",
                           f"{pretty(self.cfg['hotkey_record'])} to stop · {self._label()}")
@@ -242,7 +250,7 @@ class App:
     def toggle_enabled(self):
         hk = self.cfg["hotkey_toggle_buffer"]
         # Game-only mode with no game running: the hotkey is the desktop override.
-        if self.enabled and self._game_only() and not self.game and not self._in_grace():
+        if self.enabled and self._game_only() and not self.game:
             if self._manual():
                 self.show("warn", "Recording in progress",
                           f"{pretty(self.cfg['hotkey_record'])} stops it first")
@@ -366,10 +374,9 @@ class App:
         if not self.enabled or not self.recorder:
             return False
         if self._game_only():
-            if self.game or self.desktop_override:
-                return True
-            # keep the buffer a little after the game closes so you can still save the ending
-            return self._in_grace()
+            # Stop as soon as the game closes, freeing the mic and screen right away.
+            # Alt+F10 can still save the footage from the stopped session.
+            return bool(self.game or self.desktop_override)
         return True
 
     def _ensure_running(self, force=False, announce=True):
@@ -389,6 +396,8 @@ class App:
                         log.exception("start failed")
                         r.last_error = str(e)
                         self.show("error", "Couldn't start capture", str(e))
+                if r.running:  # remembered so a save after the buffer stops is named right
+                    self._session_label = self._label()
             elif r.running and not r.manual_recording:
                 r.stop()
                 log.info("buffer stopped")
@@ -402,8 +411,8 @@ class App:
     def _on_game(self, game):
         prev = self.game
         self.game = game
+        announce = True
         if game:
-            self._game_gone_at = None
             # the game takes over from a manual desktop capture; once it closes we wait again
             if not self._override_for_recording:
                 self.desktop_override = False
@@ -413,13 +422,15 @@ class App:
                 self.show("game" if self.enabled else "warn", f"{game['name']} detected",
                           f"{state} · {pretty(self.cfg['hotkey_save'])} saves the last {self._dur()}")
         else:
-            self._game_gone_at = time.time()
             log.info("game closed: %s", prev and prev["name"])
-            if prev and self.cfg["only_when_game_running"]:
-                self.show("info", f"{prev['name']} closed", "Instant replay keeps running for 60 seconds")
+            if (prev and self._game_only() and self.enabled and not self.desktop_override
+                    and not self._manual()):
+                self.show("off", f"{prev['name']} closed: instant replay paused",
+                          f"{pretty(self.cfg['hotkey_save'])} still saves the last {self._dur()}")
+                announce = False
         # don't cut off a manual recording by switching screens mid-way
         if not self._manual():
-            self._ensure_running()
+            self._ensure_running(announce=announce)
         else:
             self._refresh_icon()
 
@@ -472,8 +483,6 @@ class App:
             time.sleep(5)
             if self.recorder and self.recorder.running:
                 self._restart_attempts = 0
-            if self.cfg["only_when_game_running"] and self._game_gone_at and not self._manual():
-                self._ensure_running()
             self._refresh_icon()
 
     def _bind_hotkeys(self):

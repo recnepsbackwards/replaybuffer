@@ -27,14 +27,14 @@ If instant replay gets switched off by accident, **Alt+F10 still saves** what wa
 
 The tray icon (near the clock) shows the state: green ring means instant replay is on,
 red dot means recording, grey means off, and yellow means something is wrong (check the log).
-Left-click it to open Settings. Right-click it for:
+Left-click it to open Settings, which shows the same live status at the top. Right-click it for:
 
 * **Replay length**: 15 s, 30 s, 1, 2, 5, 10, 20 or 30 min, 1 h, 2 h. In Settings you can type any length (`45s`, `3m`, `1h30m`).
 * **Capture**:
   * *Game's screen (auto)*: records whichever screen the game is on, and the main screen when no game is running.
   * *Selected screen only*.
   * *All screens*: every monitor stitched into one wide video.
-  * *Only while a game is running*: screen, sound and mic are captured only while you're gaming, plus 60 s after the game closes so you can still save the ending. Nothing is recorded on the desktop until you override it (see below).
+  * *Only while a game is running*: screen, sound and mic are captured only while you're gaming, and capture stops (freeing the mic) as soon as the game closes. Alt+F10 still saves the end of the game afterwards. Nothing is recorded on the desktop until you override it (see below).
 
 ### Game-only mode
 

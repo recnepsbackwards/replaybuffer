@@ -89,6 +89,26 @@ def save(cfg):
         os.replace(tmp, CONFIG_PATH)
 
 
+STATUS_PATH = os.path.join(LOCAL_DIR, "status.json")
+
+
+def write_status(status):
+    """The tray app's current state, read by the Settings window."""
+    os.makedirs(LOCAL_DIR, exist_ok=True)
+    tmp = STATUS_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(status, f)
+    os.replace(tmp, STATUS_PATH)
+
+
+def read_status():
+    try:
+        with open(STATUS_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
 def config_mtime():
     try:
         return os.path.getmtime(CONFIG_PATH)

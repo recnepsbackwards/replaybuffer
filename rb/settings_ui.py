@@ -33,6 +33,29 @@ def run():
     except Exception:
         pass
 
+    # ---------------------------------------------------------- live status
+    status_bar = ttk.Frame(root, padding=(12, 10, 12, 0))
+    status_bar.pack(fill="x")
+    dot = tk.Canvas(status_bar, width=14, height=14, highlightthickness=0, bd=0)
+    dot.pack(side="left", padx=(0, 8))
+    dot_id = dot.create_oval(1, 1, 13, 13, fill="#888", outline="")
+    status_lbl = ttk.Label(status_bar, text="", font=("Segoe UI", 10, "bold"))
+    status_lbl.pack(side="left")
+    STATUS_COLORS = {"on": "#2ecc71", "recording": "#e74c3c", "off": "#888888", "error": "#f1c40f"}
+
+    def refresh_status():
+        s = config.read_status()
+        if not s or not winapi.is_process_alive(int(s.get("pid", 0))):
+            color, text = "#888888", "ReplayBuffer isn't running: start it from the Start menu"
+        else:
+            color = STATUS_COLORS.get(s.get("state"), "#888888")
+            text = s.get("text", "")
+        dot.itemconfigure(dot_id, fill=color)
+        status_lbl.configure(text=text)
+        root.after(1000, refresh_status)
+
+    refresh_status()
+
     v = {}
     nb = ttk.Notebook(root)
     nb.pack(fill="both", expand=True, padx=10, pady=(10, 0))
