@@ -27,7 +27,7 @@ If instant replay gets switched off by accident, **Alt+F10 still saves** what wa
 
 The tray icon (near the clock) shows the state: green ring means instant replay is on,
 red dot means recording, grey means off, and yellow means something is wrong (check the log).
-Right-click it for:
+Left-click it to open Settings. Right-click it for:
 
 * **Replay length**: 15 s, 30 s, 1, 2, 5, 10, 20 or 30 min, 1 h, 2 h. In Settings you can type any length (`45s`, `3m`, `1h30m`).
 * **Capture**:

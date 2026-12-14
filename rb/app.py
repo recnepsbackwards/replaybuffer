@@ -78,8 +78,7 @@ class App:
         return pystray.Menu(
             M(lambda _: self._status_text(), None, enabled=False),
             pystray.Menu.SEPARATOR,
-            M(lambda _: f"Save replay\t{pretty(self.cfg['hotkey_save'])}", lambda: self.save_replay(),
-              default=True),
+            M(lambda _: f"Save replay\t{pretty(self.cfg['hotkey_save'])}", lambda: self.save_replay()),
             M(lambda _: ("Stop recording" if self._manual() else "Start recording")
               + f"\t{pretty(self.cfg['hotkey_record'])}", lambda: self.toggle_record()),
             M(lambda _: self._toggle_label() + f"\t{pretty(self.cfg['hotkey_toggle_buffer'])}",
@@ -103,7 +102,7 @@ class App:
               checked=lambda _: self.cfg["osd_enabled"]),
             pystray.Menu.SEPARATOR,
             M("Open clips folder", lambda: self.open_clips()),
-            M("Settings…", lambda: self.open_settings()),
+            M("Settings…", lambda: self.open_settings(), default=True),  # left-click opens this
             M("Start with Windows", lambda: self._set("start_with_windows", not self.cfg["start_with_windows"]),
               checked=lambda _: self.cfg["start_with_windows"]),
             pystray.Menu.SEPARATOR,
@@ -275,13 +274,24 @@ class App:
         os.startfile(self.cfg["output_dir"])
 
     def open_settings(self):
+        # Already open (e.g. a second click on the tray icon): bring it to the front instead
+        p = getattr(self, "_settings_proc", None)
+        if p and p.poll() is None:
+            import ctypes
+            u = ctypes.windll.user32
+            u.FindWindowW.restype = ctypes.c_void_p
+            hwnd = u.FindWindowW(None, "ReplayBuffer Settings")
+            if hwnd:
+                u.ShowWindow(ctypes.c_void_p(hwnd), 9)  # SW_RESTORE
+                u.SetForegroundWindow(ctypes.c_void_p(hwnd))
+            return
         if getattr(sys, "frozen", False):
             args = [sys.executable, "--settings"]
         else:
             exe = sys.executable
             pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
             args = [pyw if os.path.exists(pyw) else exe, os.path.abspath(sys.argv[0]), "--settings"]
-        subprocess.Popen(args)
+        self._settings_proc = subprocess.Popen(args)
 
     def quit(self):
         self._quitting = True
