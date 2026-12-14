@@ -10,7 +10,7 @@ It starts with Windows, so it's on even if you forget about it.
 |---|---|
 | **Alt+F10** | Save the replay (the last 5 minutes by default) |
 | **Alt+F9** | Start/stop a normal recording (no time limit) |
-| **Alt+Shift+F10** | Turn instant replay off/on |
+| **Alt+Shift+F10** | Turn instant replay off/on. In game-only mode with no game running, it starts/stops desktop capture instead |
 
 Clips go to `Videos\Replays\<Game name>\<Game name> 2026-12-14 12-30-00.mp4`.
 
@@ -34,7 +34,18 @@ Right-click it for:
   * *Game's screen (auto)*: records whichever screen the game is on, and the main screen when no game is running.
   * *Selected screen only*.
   * *All screens*: every monitor stitched into one wide video.
-  * *Only while a game is running*: the buffer runs only while you're gaming, plus 60 s after the game closes so you can still save the ending.
+  * *Only while a game is running*: screen, sound and mic are captured only while you're gaming, plus 60 s after the game closes so you can still save the ending. Nothing is recorded on the desktop until you override it (see below).
+
+### Game-only mode
+
+Turn on **Capture → Only while a game is running** in the tray menu, or the same option in Settings → Instant replay.
+Instant replay then sits idle ("Waiting for a game…") until a game starts, and captures that game's screen, sound and mic.
+
+To capture the desktop anyway:
+
+* **Alt+Shift+F10** (or **Capture desktop now** in the tray menu) starts desktop instant replay. Alt+F10 saves it as usual. Press it again to stop.
+  Launching a game takes over from the desktop capture, and the app goes back to waiting once the game closes.
+* **Alt+F9** records the desktop straight away. When you stop it, the app goes back to waiting for a game.
 * **Record microphone**, **Open clips folder**, **Settings…**, **Start with Windows**, **Quit**.
 
 ### Settings window

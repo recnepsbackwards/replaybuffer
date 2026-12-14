@@ -77,11 +77,15 @@ def run():
         cfg["monitor_device"] = prim["device"] if prim else ""
     row(t, 4, "Capture", combo(t, "capture_mode", MODE_CHOICES, 52))
     row(t, 5, "Screen", combo(t, "monitor_device", mon_choices, 52))
-    check(t, "only_when_game_running",
-          "Only keep the buffer while a game is running (saves disk wear when you're not gaming)"
-          ).grid(row=6, column=0, columnspan=2, sticky="w", pady=4)
+    check(t, "only_when_game_running", "Only capture while a game is running (screen, sound and mic)"
+          ).grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 0))
+    ttk.Label(t, foreground="#666", wraplength=520, justify="left",
+              text="Nothing is recorded until a game starts. To capture the desktop anyway, press the "
+                   "instant replay on/off hotkey (Alt+Shift+F10 by default) or use the tray menu, and "
+                   "press it again to stop. Alt+F9 also records the desktop on demand."
+              ).grid(row=7, column=0, columnspan=2, sticky="w", padx=(22, 0), pady=(0, 4))
     check(t, "start_with_windows", "Start with Windows (instant replay is on as soon as you log in)"
-          ).grid(row=7, column=0, columnspan=2, sticky="w", pady=4)
+          ).grid(row=8, column=0, columnspan=2, sticky="w", pady=4)
 
     # ---------------------------------------------------------- Video
     t = tab("Video")
@@ -131,7 +135,7 @@ def run():
     t = tab("Hotkeys")
     for r, (key, label) in enumerate([("hotkey_save", "Save replay"),
                                       ("hotkey_record", "Start/stop recording"),
-                                      ("hotkey_toggle_buffer", "Turn instant replay on/off")]):
+                                      ("hotkey_toggle_buffer", "Instant replay on/off, or desktop capture in game-only mode")]):
         var = tk.StringVar(value=cfg[key])
         v[key] = ("hotkey", var)
         e = ttk.Entry(t, textvariable=var, width=30)
