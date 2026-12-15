@@ -112,12 +112,22 @@ class Recorder:
                                          stderr=self._stderr, creationflags=NO_WINDOW | 0x00008000)  # ABOVE_NORMAL
             if not winapi.kill_with_app(self.proc._handle):
                 log.warning("couldn't tie ffmpeg to the app's lifetime")
+            threading.Thread(target=self._prioritize, args=(self.proc,), daemon=True,
+                             name="gpu-priority").start()
             self.started_at = time.time()
             self._stop_evt.clear()
             self._janitor = threading.Thread(target=self._janitor_loop, daemon=True, name="janitor")
             self._janitor.start()
             self._watch = threading.Thread(target=self._watch_loop, args=(self.proc,), daemon=True, name="watch")
             self._watch.start()
+
+    @staticmethod
+    def _prioritize(proc):
+        level = winapi.raise_gpu_priority(proc._handle)
+        if level:
+            log.info("ffmpeg GPU priority: %s", level)
+        elif proc.poll() is None:
+            log.warning("couldn't raise ffmpeg's GPU priority; clips may stutter while a game maxes the GPU")
 
     def stop(self):
         with self._lock:

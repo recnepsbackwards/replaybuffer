@@ -1,6 +1,7 @@
 """Small ctypes wrappers around the Win32 calls the app needs (no pywin32)."""
 import ctypes
 import os
+import time
 from ctypes import wintypes
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -218,6 +219,29 @@ def kill_with_app(process_handle):
         kernel32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
         _job = job
     return bool(kernel32.AssignProcessToJobObject(_job, int(process_handle)))
+
+
+# ---------------------------------------------------------------- GPU priority
+_gdi32 = ctypes.WinDLL("gdi32")
+_set_gpu_prio = _gdi32.D3DKMTSetProcessSchedulingPriorityClass
+_set_gpu_prio.argtypes = [wintypes.HANDLE, ctypes.c_int]
+_set_gpu_prio.restype = ctypes.c_long
+GPU_PRIORITY_NAMES = {5: "realtime", 4: "high"}
+
+
+def raise_gpu_priority(process_handle, timeout=5.0):
+    """Moves a process ahead of games in the GPU scheduler (what OBS does).
+    Without it a game holding the GPU at 99% starves the screen grab and the
+    clip stutters. The call only works once the process has set up its
+    graphics, so it retries for a few seconds. Returns the class name or None."""
+    deadline = time.monotonic() + timeout
+    while True:
+        for cls in (5, 4):
+            if _set_gpu_prio(int(process_handle), cls) == 0:
+                return GPU_PRIORITY_NAMES[cls]
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(0.1)
 
 
 # ---------------------------------------------------------------- misc

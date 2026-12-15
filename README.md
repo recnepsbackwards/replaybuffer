@@ -159,6 +159,7 @@ To run from source instead: `pip install -r requirements.txt`, then `pythonw Rep
 * **Hotkey does nothing**: another app took it. NVIDIA App's overlay also uses **Alt+F10** and Alt+F9.
   You'll get a notification if registration fails. Pick another combination in Settings, or turn off NVIDIA's instant replay.
 * **Black video**: a few games with exclusive fullscreen block Desktop Duplication. Switch the game to borderless windowed.
+* **Clips play back choppy**: the game is using all of the GPU and the screen grab misses frames. ReplayBuffer puts its capture ahead of games in the GPU queue (as OBS does); the log says `ffmpeg GPU priority: realtime` when that worked. If clips still stutter, cap the game's frame rate a little below what it reaches, so the GPU isn't at 99%.
 * **Sound out of sync**: set *Audio delay* in Settings (positive values delay the audio).
 * **Capture keeps stopping**: set the encoder to CPU, or lower the resolution/fps, then check the log.
 
